@@ -1,0 +1,81 @@
+version: 1
+
+# ---------------------------------------------------------------------------
+# 数据源登记表
+#
+# source_id 会写进每一条 security_events 记录，是数据来源追溯的根。
+# 新增数据源只需要在这里加一段配置，代码不用改。
+# ---------------------------------------------------------------------------
+
+defaults:
+  encoding: latin-1          # CIC-IDS2017 原始 CSV 含非 UTF-8 字节，必须用 latin-1
+  csv_separator: ","
+  chunk_size: 200000
+  dayfirst: false            # 时间解析：07/07/2017 视为 月/日/年
+  timezone: UTC
+
+sources:
+  cicids2017:
+    name: CIC-IDS2017
+    family: network_flow
+    description: >
+      Canadian Institute for Cybersecurity 2017 入侵检测数据集。
+      用于攻击行为分类、异常检测与流量特征工程的主数据集。
+    status: active
+    encoding: latin-1
+    expected_files:
+      - Monday-WorkingHours.pcap_ISCX.csv
+      - Tuesday-WorkingHours.pcap_ISCX.csv
+      - Wednesday-workingHours.pcap_ISCX.csv
+      - Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv
+      - Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv
+      - Friday-WorkingHours-Morning.pcap_ISCX.csv
+      - Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv
+      - Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv
+    notes: >
+      优先使用含 Source IP / Timestamp 的 TrafficLabelling 版本。
+      MachineLearningCSV 版本没有 IP 与时间字段，实体画像能力将不可用，
+      加载器会自动检测并按字段可用性降级，不会伪造数据。
+
+  cicids2017_ml:
+    name: CIC-IDS2017（MachineLearningCVE 版本）
+    family: network_flow
+    description: >
+      只含 78 个流级统计量与 Label，没有源/目标 IP，也没有时间戳。
+      可以支撑：流量特征工程、攻击分类、无监督异常检测。
+      不能支撑：实体画像、时间窗口聚合、攻击趋势、实体关联图。
+      刻意与 cicids2017 分开登记——同一批数据在两种发行版本下
+      字段可用性完全不同，混在一个 source 里会让质量报告失真。
+    status: active
+    encoding: latin-1
+    expected_files:
+      - Monday-WorkingHours.pcap_ISCX.csv
+      - Tuesday-WorkingHours.pcap_ISCX.csv
+      - Wednesday-workingHours.pcap_ISCX.csv
+      - Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv
+      - Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv
+      - Friday-WorkingHours-Morning.pcap_ISCX.csv
+      - Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv
+      - Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv
+    notes: >
+      由于缺少身份字段，记录级去重会退化为"全特征宽指纹"，
+      误伤率显著低于只用端口+统计量的窄指纹，但仍无法与
+      TrafficLabelling 版本做跨版本去重（两者指纹口径不同）。
+
+  synthetic_cicids2017:
+    name: 合成 CIC-IDS2017 同构数据
+    family: network_flow
+    description: >
+      按 CIC-IDS2017 TrafficLabelling 列结构与标签体系生成的测试数据，
+      仅用于在没有原始数据时验证管道。不得用于任何模型效果结论。
+    status: test_only
+    encoding: latin-1
+    expected_files: []
+
+  ctu13:
+    name: CTU-13
+    family: botnet_flow
+    description: >
+      Czech Technical University 僵尸网络流量数据集，作为扩展验证数据源（规划中）。
+    status: planned
+    encoding: utf-8

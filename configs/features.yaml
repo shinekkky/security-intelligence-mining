@@ -1,0 +1,43 @@
+version: 1
+
+# ---------------------------------------------------------------------------
+# 特征工程参数
+#
+# 特征的计算公式写在 src/features/*.py 里（代码是唯一事实来源），
+# 这里只放"可调参数"和"哪些特征要做变换"。
+# 两边都写公式一定会失同步，那是维护灾难。
+# ---------------------------------------------------------------------------
+
+flow:
+  # CICFlowMeter 的 Flow Duration 单位是微秒
+  duration_unit: microseconds
+
+  # 这些特征取 log1p，缓解长尾分布对模型的影响
+  log_transform:
+    - flow_duration
+    - total_bytes
+    - total_packets
+    - fwd_bytes
+    - bwd_bytes
+    - flow_bytes_s
+    - flow_packets_s
+
+  # 比值类特征的分母保护：分母小于该值时结果记为缺失，而不是填 0
+  # 填 0 会让"没有反向流量"和"反向流量为零字节"混为一谈
+  ratio_epsilon: 1.0e-9
+
+  # 数值上限截断：超过这个量级的数值视为异常，截断并计数
+  clip_abs_value: 1.0e12
+
+  # 常量特征对模型没有信息量，默认剔除
+  drop_zero_variance: true
+
+# 实体画像（需要 TrafficLabelling 版本提供 src_ip）
+entity:
+  min_connections: 5          # 连接数过少的实体不做画像，避免噪声
+  entropy_base: 2             # 目标分布熵使用以 2 为底
+
+# 时间窗口（需要时间戳）
+time_window:
+  sizes_minutes: [1, 5, 15, 60]
+  primary: 5

@@ -1,0 +1,191 @@
+version: 1
+
+# ---------------------------------------------------------------------------
+# 标准字段定义（DWD 层的统一安全流量结构）
+#
+# 说明：
+# 1. aliases 里的列名会先经过 norm_key() 规范化再匹配
+#    （小写、非字母数字转下划线、合并连续下划线）。
+# 2. generated=true 表示该字段由程序生成，不从源数据读取。
+# 3. derived 表示该字段可以由其他已识别字段计算得到，源数据缺失时自动推导。
+# 4. required=true 只表示"标准结构要求"，是否真的存在取决于数据源。
+#    源数据没有的字段会记为 unavailable，而不是伪造。
+# ---------------------------------------------------------------------------
+
+canonical_fields:
+  event_id:
+    type: string
+    required: true
+    generated: true
+    description: 事件唯一标识，由 source_id + source_file + 行号确定性生成（UUIDv5）
+
+  source_id:
+    type: string
+    required: true
+    generated: true
+    description: 数据来源标识，对应 data_sources.yaml 中的 source
+
+  source_file:
+    type: string
+    required: true
+    generated: true
+    description: 来源文件名，用于数据来源追溯
+
+  source_row_no:
+    type: integer
+    required: true
+    generated: true
+    description: 该事件在来源文件中的行号（从 1 开始，不含表头）
+
+  event_time:
+    type: timestamp
+    required: true
+    aliases: [timestamp, time, event_time, datetime, flow_start_time, start_time, ts, flow_time]
+    description: 事件发生时间
+
+  src_ip:
+    type: string
+    required: true
+    aliases: [source_ip, src_ip, sourceip, srcip, source_address, src]
+    description: 源 IP
+
+  src_port:
+    type: integer
+    required: false
+    aliases: [source_port, src_port, sourceport, srcport, sport]
+    description: 源端口
+
+  dst_ip:
+    type: string
+    required: true
+    aliases: [destination_ip, dst_ip, destinationip, dstip, dest_ip, destination_address, dst]
+    description: 目标 IP
+
+  dst_port:
+    type: integer
+    required: false
+    aliases: [destination_port, dst_port, destinationport, dstport, dest_port, dport]
+    description: 目标端口
+
+  protocol:
+    type: string
+    required: true
+    aliases: [protocol, proto, protocol_name]
+    description: 网络协议（统一为大写名字，如 TCP / UDP / ICMP）
+
+  flow_duration:
+    type: float
+    required: false
+    aliases: [flow_duration, flowduration, duration]
+    description: 流量持续时间（微秒），CICFlowMeter 原始单位
+
+  packet_count:
+    type: integer
+    required: false
+    derived: [total_fwd_packets, total_backward_packets]
+    description: 数据包总数，源数据缺失时由正反向包数求和得到
+
+  byte_count:
+    type: float
+    required: false
+    derived: [total_length_of_fwd_packets, total_length_of_bwd_packets]
+    description: 字节总数，源数据缺失时由正反向字节数求和得到
+
+  raw_label:
+    type: string
+    required: false
+    aliases: [label, class, attack_label, label_name, category]
+    description: 原始标签，保留源数据的原始表述，不做任何改写
+
+  # ---- 以下为标签体系产物，与原始标签严格分离 ----
+  standard_attack_type:
+    type: string
+    required: false
+    generated: true
+    description: 二级标准攻击类别（BENIGN / DOS / PORT_SCAN ...）
+
+  risk_label:
+    type: string
+    required: false
+    generated: true
+    description: 一级风险性质（BENIGN / SUSPICIOUS / MALICIOUS / UNKNOWN）
+
+  label_status:
+    type: string
+    required: false
+    generated: true
+    description: 标签映射状态：MAPPED / UNMAPPED / MISSING
+
+  # ---- 预留列：模型预测与人工确认结果绝不允许覆盖原始标签 ----
+  predicted_attack_type:
+    type: string
+    required: false
+    generated: true
+    description: 模型预测标签，默认 NULL，由检测环节写入
+
+  confirmed_attack_type:
+    type: string
+    required: false
+    generated: true
+    description: 人工复核标签，默认 NULL，由人工复核环节写入
+
+  # ---- 数据治理产物 ----
+  record_fingerprint:
+    type: string
+    required: false
+    generated: true
+    description: 记录级去重指纹
+
+  dq_flags:
+    type: string
+    required: false
+    generated: true
+    description: 该记录命中的非隔离型质量规则，形如 "DQ11|DQ03"
+
+  ingestion_time:
+    type: timestamp
+    required: true
+    generated: true
+    description: 数据入库时间
+
+# ---------------------------------------------------------------------------
+# 记录级去重指纹包含的字段
+#
+# 刻意不包含 source_id：指纹用于识别"内容相同的事件"，
+# 跨数据源重复导出的同一条记录应当被识别为重复。
+# 但同一五元组的多次真实通信不会被误伤——
+# 因为 event_time / duration / packet_count / byte_count 也参与指纹。
+# ---------------------------------------------------------------------------
+fingerprint_fields:
+  - event_time
+  - src_ip
+  - src_port
+  - dst_ip
+  - dst_port
+  - protocol
+  - flow_duration
+  - packet_count
+  - byte_count
+
+# 流级指标：源文件中存在同名（规范化后）数值列时原样保留，供特征工程使用
+flow_metrics:
+  keep_numeric_passthrough: true
+  drop_columns:
+    - flow_id
+    - unnamed_0
+  # 这些列即使能被解析为数字也不作为指标保留（它们是标签/网络层标识）
+  exclude_normalized:
+    - protocol
+    - destination_port
+    - source_port
+
+# 协议编号 -> 名称映射（CICFlowMeter 输出的 Protocol 为 IANA 编号）
+protocol_map:
+  "0": HOPOPT
+  "1": ICMP
+  "6": TCP
+  "17": UDP
+  "41": IPv6
+  "47": GRE
+  "50": ESP
+  "58": ICMPv6

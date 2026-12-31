@@ -1,0 +1,13 @@
+[project]
+name = "security-intelligence-mining"
+version = "0.1.0"
+description = "安全情报关联分析与风险挖掘平台"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]

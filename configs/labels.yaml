@@ -1,0 +1,120 @@
+version: 1
+
+# ---------------------------------------------------------------------------
+# 三级标签体系
+#
+# 一级 risk_label      风险性质：BENIGN / SUSPICIOUS / MALICIOUS / UNKNOWN
+# 二级 attack_type     行为类别：BRUTE_FORCE / DOS / ...
+# 三级 raw_label       数据集原始表述：不做改写，原样保留在 raw_label 列
+#
+# 映射键的匹配方式：label_mapper.normalize_label() 会做
+#   去 BOM/零宽字符 -> NFKD -> 去非 ASCII -> 小写 -> 非字母数字转空格 -> 合并空格
+# 因此 "Web Attack – Brute Force" / "Web Attack â€“ Brute Force" /
+# "Web Attack � Brute Force" 会被统一为同一个键 "web attack brute force"。
+# 这解决了 CIC-IDS2017 原始 CSV 用 Windows-1252 编码导致的标签乱码问题。
+# ---------------------------------------------------------------------------
+
+risk_levels:
+  BENIGN: 正常流量，未表现出攻击行为
+  SUSPICIOUS: 行为异常但证据不足以判定为攻击
+  MALICIOUS: 具备明确攻击特征
+  UNKNOWN: 标签缺失或无法映射
+
+standard_attack_types:
+  BENIGN: 正常流量
+  BRUTE_FORCE: 凭据暴力破解
+  DOS: 拒绝服务
+  DDOS: 分布式拒绝服务
+  PORT_SCAN: 端口扫描
+  BOTNET: 僵尸网络通信
+  WEB_ATTACK: Web 应用攻击
+  INFILTRATION: 内网渗透
+  OTHER: 其他已标注的恶意行为
+  UNKNOWN: 未知
+
+default_unmapped:
+  attack_type: UNKNOWN
+  risk_label: UNKNOWN
+
+# 原始标签（规范化后） -> 标准标签
+label_map:
+  "benign":
+    attack_type: BENIGN
+    risk_label: BENIGN
+
+  "bot":
+    attack_type: BOTNET
+    risk_label: MALICIOUS
+
+  "ddos":
+    attack_type: DDOS
+    risk_label: MALICIOUS
+
+  "dos goldeneye":
+    attack_type: DOS
+    risk_label: MALICIOUS
+  "dos hulk":
+    attack_type: DOS
+    risk_label: MALICIOUS
+  "dos slowhttptest":
+    attack_type: DOS
+    risk_label: MALICIOUS
+  "dos slowloris":
+    attack_type: DOS
+    risk_label: MALICIOUS
+
+  "ftp patator":
+    attack_type: BRUTE_FORCE
+    risk_label: MALICIOUS
+  "ssh patator":
+    attack_type: BRUTE_FORCE
+    risk_label: MALICIOUS
+
+  "portscan":
+    attack_type: PORT_SCAN
+    risk_label: MALICIOUS
+
+  # CIC-IDS2017 原始文件中的拼写就是 Infilteration（历史拼写错误），两种都收
+  "infiltration":
+    attack_type: INFILTRATION
+    risk_label: MALICIOUS
+  "infilteration":
+    attack_type: INFILTRATION
+    risk_label: MALICIOUS
+
+  "web attack brute force":
+    attack_type: WEB_ATTACK
+    risk_label: MALICIOUS
+  "web attack xss":
+    attack_type: WEB_ATTACK
+    risk_label: MALICIOUS
+  "web attack sql injection":
+    attack_type: WEB_ATTACK
+    risk_label: MALICIOUS
+  "web attack":
+    attack_type: WEB_ATTACK
+    risk_label: MALICIOUS
+
+  # Heartbleed 是 OpenSSL 信息泄露漏洞利用，不属于上述行为类别的任何一类
+  "heartbleed":
+    attack_type: OTHER
+    risk_label: MALICIOUS
+
+# 扩展数据集（CTU-13）标签映射，规划中，暂未启用。
+# CTU-13 的 Label 列是 Flow / Background 这一类流量级标签，
+# 场景号与 Botnet 家族信息在场景说明中，必须另行映射，不能默认等价。
+extension_label_map:
+  ctu13:
+    "flow":
+      attack_type: UNKNOWN
+      risk_label: UNKNOWN
+      note: CTU-13 只标注了该流是否属于实验注入流，不等于恶意；需结合场景号判断
+    "background":
+      attack_type: BENIGN
+      risk_label: BENIGN
+    "from botnet":
+      attack_type: BOTNET
+      risk_label: MALICIOUS
+    "to botnet":
+      attack_type: BOTNET
+      risk_label: MALICIOUS

@@ -1,0 +1,37 @@
+# 数据（体积大，不入库）
+data/raw/*
+data/interim/*
+data/processed/*
+!data/raw/.gitkeep
+!data/interim/.gitkeep
+!data/processed/.gitkeep
+
+# 原始数据集与压缩包（体积大，不入库）
+IDS-2017-DATA/
+MachineLearningCSV.zip
+
+# 个人简历（不属于本项目）
+CV/
+
+# 分析库与模型
+*.duckdb
+*.duckdb.wal
+models/
+*.pkl
+*.joblib
+
+# 报告产出（按需提交，默认忽略）
+reports/**/*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# 编辑器
+.idea/
+.vscode/
+.DS_Store
