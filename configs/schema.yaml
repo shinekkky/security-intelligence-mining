@@ -116,7 +116,7 @@ canonical_fields:
     generated: true
     description: 标签映射状态：MAPPED / UNMAPPED / MISSING
 
-  # ---- 预留列：模型预测与人工确认结果绝不允许覆盖原始标签 ----
+  # ---- 模型预测与人工确认使用独立列，绝不覆盖原始标签 ----
   predicted_attack_type:
     type: string
     required: false

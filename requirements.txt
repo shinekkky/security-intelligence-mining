@@ -7,18 +7,3 @@ PyYAML>=6.0
 
 # ---- 测试 ----
 pytest>=8.0
-
-# ---- 特征工程 / 建模 / 图分析（规划中，暂未启用）----
-# scikit-learn>=1.4
-# networkx>=3.2
-# python-louvain>=0.16          # Louvain 社区发现
-# matplotlib>=3.8
-# seaborn>=0.13
-# joblib>=1.3
-# shap>=0.45                    # 模型解释（进阶）
-
-# ---- 平台（规划中，暂未启用）----
-# streamlit>=1.36
-# plotly>=5.22
-# fastapi>=0.111
-# uvicorn>=0.30

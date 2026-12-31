@@ -32,12 +32,3 @@ flow:
   # 常量特征对模型没有信息量，默认剔除
   drop_zero_variance: true
 
-# 实体画像（需要 TrafficLabelling 版本提供 src_ip）
-entity:
-  min_connections: 5          # 连接数过少的实体不做画像，避免噪声
-  entropy_base: 2             # 目标分布熵使用以 2 为底
-
-# 时间窗口（需要时间戳）
-time_window:
-  sizes_minutes: [1, 5, 15, 60]
-  primary: 5

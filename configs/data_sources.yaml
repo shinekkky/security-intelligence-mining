@@ -34,7 +34,7 @@ sources:
       - Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv
     notes: >
       优先使用含 Source IP / Timestamp 的 TrafficLabelling 版本。
-      MachineLearningCSV 版本没有 IP 与时间字段，实体画像能力将不可用，
+      MachineLearningCSV 版本不含 IP 与时间字段，
       加载器会自动检测并按字段可用性降级，不会伪造数据。
 
   cicids2017_ml:
@@ -42,8 +42,7 @@ sources:
     family: network_flow
     description: >
       只含 78 个流级统计量与 Label，没有源/目标 IP，也没有时间戳。
-      可以支撑：流量特征工程、攻击分类、无监督异常检测。
-      不能支撑：实体画像、时间窗口聚合、攻击趋势、实体关联图。
+      可以支撑流级特征工程。
       刻意与 cicids2017 分开登记——同一批数据在两种发行版本下
       字段可用性完全不同，混在一个 source 里会让质量报告失真。
     status: active
@@ -72,10 +71,3 @@ sources:
     encoding: latin-1
     expected_files: []
 
-  ctu13:
-    name: CTU-13
-    family: botnet_flow
-    description: >
-      Czech Technical University 僵尸网络流量数据集，作为扩展验证数据源（规划中）。
-    status: planned
-    encoding: utf-8

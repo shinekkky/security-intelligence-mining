@@ -1,27 +1,21 @@
 # Security Intelligence Mining
 
-安全情报关联分析与风险挖掘平台
+安全事件数据接入、治理与特征工程平台
 
 ## 产品定位
 
-把原始网络流量、安全日志和实体信息，转化为
-**标准化数据 → 行为画像 → 异常检测 → 实体关联 → 风险告警 → 结构化情报**
-的一体化安全分析平台。
+把原始网络流量和安全日志，转化为**标准化、可追溯、高质量、可直接用于分析**的安全事件，并提供来源可解释的流级特征工程，为安全分析构建可信的数据底座。
 
-核心设计原则：**每一个模型结论都必须能回到具体实体、具体时间、具体行为和具体证据上。**
+核心设计原则：**每一条记录都必须能回到具体实体、具体时间、具体行为和具体证据上。**
 
 ## 核心能力
 
-| 能力 | 说明 | 状态 |
-| --- | --- | --- |
-| 数据接入与治理 | ODS/DWD 分层、12 条质量规则、两级去重、三级标签体系 | ✅ 已实现 |
-| 特征工程与实体画像 | Flow / IP / 时间窗口特征、实体注册表 | 🚧 规划中 |
-| 机器学习检测与风险识别 | 攻击分类、无监督异常检测、风险评分 | 🚧 规划中 |
-| 关联分析与行为聚类 | 实体关系图、行为聚类、同源攻击识别 | 🚧 规划中 |
-| 攻击趋势研判与智能预警 | 趋势建模、智能预警 | 🚧 规划中 |
-| 安全情报分析平台 | Streamlit 看板 + FastAPI 服务 | 🚧 规划中 |
-
-「数据接入与治理」已实现并通过 37 个单元测试验证，在 CIC-IDS2017 真实数据上跑通；其余能力为规划中。
+- **数据接入**：分块读取、编码统一、来源追溯、确定性事件 ID（UUIDv5）
+- **数据治理**：12 条质量规则，隔离（quarantine）/ 标记（flag）双通道，可用性感知
+- **两级去重**：文件级 SHA256 + 记录级内容指纹（DuckDB 全局去重）
+- **三级标签体系**：`risk_label` / `standard_attack_type` / `raw_label` 严格分离
+- **流级特征工程**：每个特征来源可追溯（source / equivalent / derived / unavailable）
+- **数据质量报告**：Markdown + JSON 双格式，逐规则、逐文件可回溯
 
 ### 已接入的真实数据
 
@@ -51,12 +45,27 @@ CIC-IDS2017 · MachineLearningCVE 版本 · 8 个文件 · 844 MB
 | Heartbleed | OTHER | 11 |
 
 **重复记录是这个数据集最大的问题**：PortScan 文件内重复率 18.5%，Wednesday 10.7%，
-Infiltration 10.5%，全库去重移除 10.9%。如果直接拿去训练模型，重复样本会同时出现在
-训练集和测试集里，指标会虚高——这是后续建模必须按「采集日分组划分」的原因。
+Infiltration 10.5%，全库去重移除 10.9%。重复样本若直接用于训练会同时出现在训练集与测试集、
+导致指标虚高，因此在接入流程中就做全局去重。
 
-⚠️ 这份数据**没有源/目标 IP 和时间戳**，实体画像、时间窗口、趋势分析、
-实体关联图四块能力目前不可用，需要 TrafficLabelling 版本，
-详见 [docs/DATA_SETUP.md](docs/DATA_SETUP.md)。
+⚠️ 这份数据**不含源/目标 IP 和时间戳**。需要含 IP 与时间戳的完整字段时，
+使用 TrafficLabelling 版本，详见 [docs/DATA_SETUP.md](docs/DATA_SETUP.md)。
+
+## 流级特征工程
+
+特征构建遵循「**能用源数据就用源数据，不重复造轮子**」的原则。CICFlowMeter 已经提供了
+`Flow Bytes/s`、`Flow Packets/s`、`Average Packet Size` 等统计量，重复推导只会得到高度相关的冗余特征。
+因此每个特征都有明确来源：
+
+| 来源状态 | 含义 |
+| --- | --- |
+| `source` | 源数据已有这一列，直接使用 |
+| `equivalent` | 源数据有等价列，不重复创建，注明是哪一列 |
+| `derived` | 输入齐全，现场计算得到 |
+| `unavailable` | 输入不全，如实标记为缺失，**不填 0** |
+
+填 0 会让「没有反向流量」和「反向流量为零字节」混为一谈，因此缺失一律记为 unavailable。
+每个特征的来源都能说清楚，这是特征可解释性的前提。
 
 ## 技术架构
 
@@ -75,7 +84,7 @@ Infiltration 10.5%，全库去重移除 10.9%。如果直接拿去训练模型�
      │              （valid_records）    （隔离区，保留可追溯）
      │  全局指纹去重（DuckDB）
      ▼
-security_events.parquet  ←── 特征工程 / 检测 / 关联分析的唯一入口
+security_events.parquet  ←── 下游分析的唯一入口
 ```
 
 ## 快速开始
@@ -116,7 +125,7 @@ flow_duration / packet_count / byte_count / raw_label / standard_attack_type / r
 **关键点：字段可用性如实记录。** 不同数据集能提供的字段不同，
 缺什么就在质量报告里标为不可用，下游据此降级，不做补造。
 例如 CIC-IDS2017 的 `MachineLearningCSV` 版本没有 IP 和时间字段，
-实体画像与时间序列分析会直接标记为不可用，而不是悄悄用 0 填充。
+相关分析会直接标记为不可用，而不是悄悄用 0 填充。
 
 ### 2. 三层数据分层
 
@@ -124,7 +133,6 @@ flow_duration / packet_count / byte_count / raw_label / standard_attack_type / r
 | --- | --- | --- |
 | ODS | `data/processed/ods/` | 保留原始列，只追加来源追溯列 |
 | DWD | `security_events.parquet` | 标准化、去重、打标后的明细 |
-| DWS | 规划中：特征工程产出 | 实体画像、时间窗口聚合 |
 
 ### 3. 12 条数据质量规则
 
@@ -178,7 +186,7 @@ flow_duration / packet_count / byte_count / raw_label / standard_attack_type / r
 raw_label | standard_attack_type | risk_label | predicted_attack_type | confirmed_attack_type | label_status
 ```
 
-模型预测结果永远不会覆盖原始真值。这一点在接入 LLM 辅助标注或人工复核后依然成立。
+模型预测结果永远不会覆盖原始真值。
 
 CIC-IDS2017 的标签乱码（`Web Attack � Brute Force`）在映射前统一修复：
 先尝试反向还原 mojibake，再剥非 ASCII 字符，最后归一化匹配。
@@ -189,12 +197,13 @@ CIC-IDS2017 的标签乱码（`Web Attack � Brute Force`）在映射前统一�
 
 ```
 security-intelligence-mining/
-├── configs/            # schema / 标签体系 / 数据源登记（唯一事实来源）
+├── configs/            # schema / 标签体系 / 数据源登记 / 特征参数（唯一事实来源）
 ├── data/               # raw → interim → processed
 ├── src/
 │   ├── common/         # 配置加载、日志、确定性 ID
 │   ├── ingestion/      # 加载器、质量规则、接入主流程
 │   ├── preprocessing/  # 清洗、标准化、去重、标签映射
+│   ├── features/       # 流级特征工程
 │   ├── storage/        # DuckDB 客户端、表结构、数据访问
 │   └── evaluation/     # 质量报告渲染
 ├── scripts/            # 命令行入口
@@ -223,14 +232,12 @@ security-intelligence-mining/
 
 ## 已知限制
 
-- **CIC-IDS2017 的 `MachineLearningCSV` 版本没有 IP 和时间戳**，无法支撑实体画像与关联分析。
-  必须使用 `TrafficLabelling` 版本，详见 [docs/DATA_SETUP.md](docs/DATA_SETUP.md)。
+- **CIC-IDS2017 的 `MachineLearningCSV` 版本没有 IP 和时间戳**，需要 IP/时间字段时
+  使用 `TrafficLabelling` 版本，详见 [docs/DATA_SETUP.md](docs/DATA_SETUP.md)。
 - 合成数据只用于验证管道，任何模型效果结论都不能基于它。
 - 当前 DWD 是单文件全量重建。数据量到千万级后应改为按日期分区增量写入。
-- 标签冲突（同一批数据中同一记录被标成不同类别）尚未检测，计划在特征工程与实体画像能力中补充。
 
 ## 数据来源
 
 - CIC-IDS2017：Sharafaldin, Lashkari, Ghorbani, *Toward Generating a New Intrusion
   Detection Dataset and Intrusion Traffic Characterization*, ICISSP 2018.
-- CTU-13（规划中）：Stratosphere Laboratory, Czech Technical University.

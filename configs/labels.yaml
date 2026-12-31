@@ -100,21 +100,3 @@ label_map:
     attack_type: OTHER
     risk_label: MALICIOUS
 
-# 扩展数据集（CTU-13）标签映射，规划中，暂未启用。
-# CTU-13 的 Label 列是 Flow / Background 这一类流量级标签，
-# 场景号与 Botnet 家族信息在场景说明中，必须另行映射，不能默认等价。
-extension_label_map:
-  ctu13:
-    "flow":
-      attack_type: UNKNOWN
-      risk_label: UNKNOWN
-      note: CTU-13 只标注了该流是否属于实验注入流，不等于恶意；需结合场景号判断
-    "background":
-      attack_type: BENIGN
-      risk_label: BENIGN
-    "from botnet":
-      attack_type: BOTNET
-      risk_label: MALICIOUS
-    "to botnet":
-      attack_type: BOTNET
-      risk_label: MALICIOUS
